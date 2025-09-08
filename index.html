@@ -1,0 +1,201 @@
+
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Listado de Equipos</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #aaa; padding: 8px; text-align: left; }
+    img { max-width: 100px; height: auto; }
+  </style>
+</head>
+<body>
+
+<h2>Listado de Equipos</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th>
+      <th>Año Fundación</th>
+      <th>Presupuesto</th>
+      <th>Puesto</th>
+      <th>Actualizar Puesto</th>
+      <th>Logo</th>
+      <th>Eliminar</th>
+      <th>Actualizar Logo</th>
+    </tr>
+  </thead>
+  <tbody id="tablaEquipos">
+    <!-- Datos se insertan aquí vía jQuery -->
+  </tbody>
+</table>
+
+<!-- Formulario para agregar equipo -->
+
+<form id="formAgregarEquipo">
+  <input type="number" name="id" placeholder="Id" required>
+  <input type="text" name="nombre" placeholder="Nombre" required>
+  <input type="text" name="fechaFund" placeholder="Fecha fundación" required>
+  <input type="number" name="presupuesto" placeholder="Presupuesto" required>
+  <input type="number" name="puesto" placeholder="Puesto" required>
+  <input type="file" name="logo" accept="image/*" required>
+  <button type="submit">Agregar Equipo</button>
+</form>
+
+<!-- Scripts -->
+
+<script>
+function cargarEquipos()    //Función que carga la tabla de equipos usando un objeto AJax
+{
+  $.ajax({                    //Creamos el objeto Ajax
+    url: "listar.php",        //Indicamos la página php que queremos ejecutar/cargar   
+    method: "GET",            //Como no le pasamos datos a la consulta del archivo Php, indicamos que metodo es GET
+    dataType: "json",         //Indicamos el formato json de los datos que retornará la página 
+    success: function(data) {     //En caso de exito ejecutariamo esta función
+      let filas = "";
+      console.log(data);
+      data.forEach(function(equipo) {   //Para cada una de las filas de array obtenido de la página anterior creamos una fila en la tabla html
+        filas += `
+          <tr>                           
+            <td>${equipo.Nombre}</td>
+            <td>${equipo.FechaFund}</td>
+            <td>${equipo.Presupuesto}</td>
+            <td>${equipo.Puesto}</td>
+            <td>
+              <select class="selectPuesto" data-id="${equipo.Id}">
+                <option value="1">Puesto 1</option>
+                <option value="2">Puesto 2</option>
+                <option value="3">Puesto 3</option>
+                <option value="4">Puesto 4</option>
+                <option value="5">Puesto 5</option>
+              </select>
+              <button class="btnActualizarPuesto" data-id="${equipo.Id}">Actualizar Puesto</button>
+            </td>
+            <td><img src="data:image/jpeg;base64,${equipo.Logo}" alt="Logo"></td>
+            <td><button class="btnEliminar" data-id="${equipo.Id}">Eliminar</button></td> 
+            <td>
+              <input type="file" class="inputLogo" data-id="${equipo.Id}" accept="image/*">
+              <button class="btnActualizarLogo" data-id="${equipo.Id}">Actualizar Logo</button>
+            </td>
+          </tr>`; // Se han añadido varios apartados. Por un lado tenemos un select con los puestos y el botón para actualizar; el botón de eliminar equipo; y
+          // el input para subir un archivo y el botón para actualizarlo.
+      });
+      $("#tablaEquipos").html(filas);
+    },
+    error: function() {
+      $("#tablaEquipos").html("<tr><td colspan='5'>Error al cargar datos</td></tr>");  //Si hay error mostramos este mensaje
+    }
+  });
+}
+
+// Cargar al iniciar y luego cada 15 segundos
+cargarEquipos();
+setInterval(cargarEquipos, 15000);    //Indicamos el intervalo en el que invocaremos a la función de carga de equipos
+
+// Eliminar un equipo
+
+//Esperamos a que se haga click en el botón con clase btnEliminar. El .on se usa para asignar eventos a elementos del DOM que se agregan dinámicamente
+$(document).on('click', '.btnEliminar', function() {
+  var idEquipo = $(this).data('id'); // Obtenemos el ID desde el atributo data-id
+
+  if (confirm("¿Estás seguro de que deseas eliminar este equipo?")) { // Se lanza una confirmación
+    $.ajax({
+      url: "eliminar.php", // Llamamos a eliminar.php con método POST
+      type: "POST",
+      data: { id: idEquipo }, // Eviamos el objeto id
+      success: function() { // Si todo sale bien llamamos a la función cargarEquipos para que haga el listado.
+        cargarEquipos();
+      },
+      error: function() { // Si hay un error lanza un alert
+        alert("Error al eliminar el equipo.");
+      }
+    });
+  }
+});
+
+// Añadir equipo
+
+$(document).on('submit', '#formAgregarEquipo', function(event) {
+  event.preventDefault(); // Evitamos la recarga de la página ya que el formulario por defecto la quiere recargar
+
+  var formData = new FormData(this); // Creamos un objeto FormData con los datos del formulario. Usamos this porque ya hacemos referencia al formulario
+  // FormData es una clase de JS cuyo uso es habitual a la hora de capturar los datos de un formulario y enviarlos.
+
+  $.ajax({
+    url: "agregar.php", // Llamamos a agregar.php con método POST
+    type: "POST",
+    data: formData, // Le pasamos la información
+    contentType: false, // Esto evita que se establezca el tipo de contenido
+    processData: false, // Esto evita que se convierta en cadena. Parece ser la estructura habitual
+    success: function() {
+      cargarEquipos(); // Si sale bien llamamos a cargarEquipos
+      $('#formAgregarEquipo')[0].reset(); // Limpiamos el formulario
+    },
+    error: function() {
+      alert("Error al agregar el equipo.");
+    }
+  });
+});
+
+// Actualizar logo
+
+$(document).on('click', '.btnActualizarLogo', function(event) {
+event.preventDefault();
+
+//Recogemos los valores que vamos a necesitar, en este caso el id y el valor del input con el logo
+var idEquipo = $(this).data('id');
+var inputLogo = $(this).siblings('.inputLogo')[0]
+
+// Aquí se verifica si se ha subido un arvhico 
+if (inputLogo.files.length > 0) {
+
+  var formData = new FormData(); // Volvemos a crear un objeto formData
+  // Agregamos los valores capturados anteriormente
+  formData.append('id', idEquipo);
+  formData.append('logo', inputLogo.files[0]); 
+
+  $.ajax({
+    url: "logo.php", // Llamamos a logo.php con método POST
+    type: "POST",
+    data: formData, // Le pasamos los datos
+    contentType: false,
+    processData: false,
+    success: function() {
+      cargarEquipos(); // Recargamos si todo está bien
+    },
+    error: function() {
+      alert("Error al actualizar el logo.");
+    }
+  });
+} else {
+  alert("Por favor, selecciona un logo para actualizar.");
+}
+});
+
+// Actualizar puesto
+
+$(document).on('click', '.btnActualizarPuesto', function(event) {
+event.preventDefault();
+
+var idEquipo = $(this).data('id');
+var nuevoPuesto = $(this).siblings('.selectPuesto').val(); // Aquí se está obteniendo el valor seleccionado dentro del select
+
+$.ajax({
+  url: "puesto.php", // Llamamos a puesto.php con método POST
+  type: "POST",
+  data: { id: idEquipo, puesto: nuevoPuesto }, // Le enviamos los datos
+  success: function() {
+    cargarEquipos(); // Recargamos la lista de equipos
+  },
+  error: function() {
+    alert("Error al actualizar el puesto.");
+  }
+});
+});
+
+</script>
+
+</body>
+</html>
